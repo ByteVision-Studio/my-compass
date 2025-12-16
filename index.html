@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MyCompass</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --card: rgba(255,255,255,0.08);
+  --border: rgba(255,255,255,0.15);
+  --accent: #38bdf8;
+  --text: #e5e7eb;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(circle at top, #1e293b, #020617);
+  color: var(--text);
+  min-height: 100vh;
+}
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 30px 16px 80px;
+}
+h1 { text-align: center; font-size: 2.4rem; }
+.subtitle { text-align: center; opacity: 0.8; margin-bottom: 30px; }
+.card {
+  background: var(--card);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  margin-bottom: 20px;
+  animation: fadeUp 0.6s ease;
+}
+@keyframes fadeUp { from { opacity:0; transform:translateY(20px);} to {opacity:1; transform:none;} }
+.progress { height:10px; background:rgba(255,255,255,0.1); border-radius:10px; overflow:hidden; margin-bottom:30px; }
+.progress-bar { height:100%; width:0%; background:linear-gradient(90deg,#38bdf8,#22d3ee); transition:width .4s; }
+.answers label {
+  display:block; padding:14px 16px; border-radius:14px; border:1px solid var(--border);
+  margin-bottom:10px; cursor:pointer; transition:all .25s;
+}
+.answers label:hover { background:rgba(255,255,255,0.08); transform:translateX(4px); }
+.answers input { display:none; }
+.answers input:checked + span { color:#7dd3fc; font-weight:600; }
+button {
+  width:100%; padding:16px; border-radius:16px; border:none;
+  background:linear-gradient(135deg,#38bdf8,#22d3ee);
+  color:#020617; font-size:1.1rem; font-weight:700; cursor:pointer;
+}
+#result { display:none; }
+.compass { position:relative; width:320px; height:320px; margin:30px auto; border:2px solid var(--border); }
+.compass::before,.compass::after { content:""; position:absolute; background:var(--border); }
+.compass::before { width:100%; height:2px; top:50%; }
+.compass::after { height:100%; width:2px; left:50%; }
+.point { position:absolute; width:14px; height:14px; border-radius:50%; background:#f43f5e; transform:translate(-50%,-50%) scale(0); animation:pop .8s forwards; }
+@keyframes pop { to { transform:translate(-50%,-50%) scale(1);} }
+.axis-label { position:absolute; font-size:.8rem; opacity:.7; }
+.left{left:-40px;top:50%;transform:translateY(-50%);} .right{right:-40px;top:50%;transform:translateY(-50%);} .top{top:-30px;left:50%;transform:translateX(-50%);} .bottom{bottom:-30px;left:50%;transform:translateX(-50%);} 
+.small { font-size:0.85rem; opacity:0.8; }
+.footer { margin-top:40px; font-size:0.8rem; opacity:0.6; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>MyCompass</h1>
+<p class="subtitle">Moderne, realistische Selbsteinordnung</p>
+<div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+<div id="app"></div>
+<button id="finishBtn" style="display:none">Ergebnis anzeigen</button>
+<div id="result" class="card"></div>
+<div class="footer">
+  <p><strong>Hinweis:</strong> Dies ist ein unabhängiger politischer Selbsttest. Er stellt keine Wahlempfehlung dar und ersetzt keine eigene Meinungsbildung.</p>
+  <p>Methodik: Zweidimensionales Modell (Ökonomie & Gesellschaft). Fragen sind neu formuliert, aber inhaltlich vergleichbar mit bekannten Political-Compass-Modellen.</p>
+</div>
+</div>
+<script>
+const questions = [
+  {t:"Wenn wirtschaftliche Globalisierung unvermeidlich ist, sollte sie in erster Linie der Menschheit dienen – nicht den Interessen multinationaler Konzerne.",e:-1,s:0},
+  {t:"Ich würde mein Land immer unterstützen, egal ob es im Recht oder im Unrecht ist.",e:0,s:1},
+  {t:"Niemand wählt sein Geburtsland, daher ist es unsinnig, darauf stolz zu sein.",e:0,s:-1},
+  {t:"Unsere ‚Rasse‘ besitzt im Vergleich zu anderen viele überlegene Eigenschaften.",e:0,s:1},
+  {t:"Der Feind meines Feindes ist mein Freund.",e:0,s:0},
+  {t:"Militärisches Handeln, das internationales Recht verletzt, ist manchmal gerechtfertigt.",e:0,s:1},
+  {t:"Es gibt inzwischen eine besorgniserregende Vermischung von Information und Unterhaltung.",e:0,s:0},
+  {t:"Menschen sind letztlich stärker durch Klassen als durch Nationalität getrennt.",e:-1,s:0},
+  {t:"Die Kontrolle der Inflation ist wichtiger als die Bekämpfung der Arbeitslosigkeit.",e:1,s:0},
+  {t:"Da Unternehmen dem Umweltschutz nicht freiwillig trauen lassen, müssen sie reguliert werden.",e:-1,s:0},
+  {t:"‚Jeder nach seinen Fähigkeiten, jedem nach seinen Bedürfnissen‘ ist eine grundsätzlich gute Idee.",e:-1,s:0},
+  {t:"Je freier der Markt, desto freier die Menschen.",e:1,s:0},
+  {t:"Es ist ein trauriger Zustand unserer Gesellschaft, dass etwas so Grundlegendes wie Trinkwasser heute ein abgefülltes Markenprodukt ist.",e:-1,s:0},
+  {t:"Land sollte keine Ware sein, die gekauft und verkauft wird.",e:-1,s:0},
+  {t:"Es ist bedauerlich, dass viele große Vermögen durch bloße Geldmanipulation entstehen, ohne der Gesellschaft etwas zurückzugeben.",e:-1,s:0},
+  {t:"Protektionismus ist im Handel manchmal notwendig.",e:1,s:0},
+  {t:"Die einzige soziale Verantwortung eines Unternehmens sollte darin bestehen, Gewinn für seine Aktionäre zu erwirtschaften.",e:1,s:0},
+  {t:"Reiche Menschen werden zu stark besteuert.",e:-1,s:0},
+  {t:"Wer es sich leisten kann, sollte Zugang zu einer besseren medizinischen Versorgung haben.",e:0,s:-1},
+  {t:"Regierungen sollten Unternehmen bestrafen, die die Öffentlichkeit täuschen.",e:0,s:0},
+  {t:"Ein wirklich freier Markt erfordert Einschränkungen für räuberische multinationale Konzerne, um Monopole zu verhindern.",e:-1,s:0},
+  {t:"Abtreibung sollte – wenn das Leben der Frau nicht bedroht ist – immer illegal sein.",e:0,s:1},
+  {t:"Jede Autorität sollte hinterfragt werden.",e:0,s:-1},
+  {t:"Auge um Auge, Zahn um Zahn.",e:0,s:1},
+  {t:"Steuerzahler sollten keine Theater oder Museen unterstützen müssen, die wirtschaftlich nicht überlebensfähig sind.",e:1,s:0},
+  {t:"Schulen sollten den Unterricht nicht verpflichtend machen.",e:0,s:-1},
+  {t:"Alle Menschen haben Rechte, aber für uns alle ist es besser, wenn unterschiedliche Gruppen unter sich bleiben.",e:0,s:1},
+  {t:"Gute Eltern müssen ihre Kinder manchmal körperlich bestrafen.",e:0,s:1},
+  {t:"Es ist natürlich, dass Kinder einige Geheimnisse vor ihren Eltern haben.",e:0,s:-1},
+  {t:"Menschen, die das Gesetz brechen, sollten härter bestraft werden.",e:0,s:1},
+  {t:"Was zwischen einvernehmlichen Erwachsenen im Schlafzimmer geschieht, geht den Staat nichts an.",e:0,s:-1},
+  {t:"Eine stärkere Überwachung der Bürger ist notwendig, um Terrorismus zu bekämpfen.",e:0,s:1},
+  {t:"Autoritäten sollten immer das Gesetz befolgen – selbst wenn das bedeutet, das Gesetz zu brechen.",e:0,s:1},
+  {t:"Pornografie mit einvernehmlichen Erwachsenen sollte für Erwachsene legal sein.",e:0,s:-1},
+  {t:"Niemand kann von Natur aus homosexuell sein.",e:0,s:1},
+  {t:"Die heutige Offenheit in sexuellen Fragen ist zu weit gegangen.",e:0,s:1},
+  {t:"Menschen glauben zu schnell, dass Gewalt die meisten Probleme lösen kann.",e:0,s:1},
+  {t:"Es ist ehrenhaft, sich für eine große Sache aufzuopfern.",e:0,s:1},
+  {t:"Die einzigen Grenzen der Meinungsfreiheit sollten jene sein, die notwendig sind, um Gewalt zu verhindern.",e:0,s:0},
+  {t:"Eine hierarchische Gesellschaft mit Ordnung und Pflichten ist für Stabilität unerlässlich.",e:0,s:1},
+  {t:"Demokratie kann komplexe Probleme nicht bewältigen – nur Expertenregierungen können das.",e:0,s:1},
+  {t:"Nationale Sicherheit sollte Vorrang vor bürgerlichen Freiheiten haben.",e:0,s:1},
+  {t:"Wer glaubt, dass den meisten Menschen zu trauen ist, sollte auch bereit sein, dieses Vertrauen zu riskieren.",e:0,s:-1},
+  {t:"Wenn Eltern ein Kind nicht richtig erziehen, sollte der Staat früh eingreifen.",e:0,s:1},
+  {t:"Die Welt wäre ein besserer Ort, wenn alle Religionen verschwinden würden.",e:0,s:-1},
+  {t:"Jeder Mensch hat ein Recht auf Nahrung, Unterkunft und Gesundheitsversorgung über ein Mindestmaß hinaus.",e:-1,s:-1},
+  {t:"Die Vorteile technologischer Innovation überwiegen bei weitem ihre Risiken.",e:0,s:-1},
+  {t:"Regierungen sollten Künstler und kulturelle Projekte subventionieren.",e:-1,s:0},
+  {t:"Es sollte stärkere Einschränkungen bei der Einwanderung geben.",e:0,s:1},
+  {t:"Patriotismus ist eine Tugend und gut für die Gesellschaft.",e:0,s:1},
+  {t:"Der Staat sollte das Gesundheitssystem zentral steuern.",e:-1,s:0},
+  {t:"Der Staat sollte Radio, Fernsehen und Presse nicht kontrollieren.",e:0,s:-1},
+  {t:"Die Streitkräfte sollten auf ein Minimum reduziert werden.",e:-1,s:0},
+  {t:"Umweltschutz ist wichtiger als wirtschaftliches Wachstum.",e:-1,s:0},
+  {t:"Ein garantiertes Grundeinkommen sollte allen Bürgern zur Verfügung stehen.",e:-1,s:0},
+  {t:"Unternehmen haben keinerlei Verpflichtung gegenüber der Gesellschaft, die sie unterstützt.",e:1,s:0},
+  {t:"Das Militär sollte mehr Macht haben als die zivile Regierung.",e:0,s:1},
+  {t:"Unternehmenssteuern sollten erhöht werden.",e:-1,s:0},
+  {t:"Sexuelle Gleichberechtigung ist wichtiger als traditionelle Familienwerte.",e:0,s:-1},
+  {t:"Der Staat sollte keinerlei Rolle bei der Regulierung moralischer Fragen spielen.",e:0,s:-1},
+  {t:"Traditionelle Werte müssen gegen gesellschaftlichen Verfall verteidigt werden.",e:0,s:1},
+  {t:"Fortschritt erfordert oft den Bruch mit bestehenden Normen.",e:0,s:-1}
+];
+let index=0, eco=0, soc=0;
+const app=document.getElementById('app');
+const bar=document.getElementById('progressBar');
+function render(){
+  app.innerHTML='';
+  const q=questions[index];
+  const c=document.createElement('div'); c.className='card';
+  c.innerHTML=`<div class='question-title'>${index+1}. ${q.t}</div>
+  <div class='answers'>
+    <label><input type='radio' name='a' value='2'><span>Stimme voll zu</span></label>
+    <label><input type='radio' name='a' value='1'><span>Stimme eher zu</span></label>
+    <label><input type='radio' name='a' value='-1'><span>Stimme eher nicht zu</span></label>
+    <label><input type='radio' name='a' value='-2'><span>Stimme nicht zu</span></label>
+  </div>`;
+  app.appendChild(c);
+  c.querySelectorAll('input').forEach(i=>i.onchange=()=>{
+    const v=parseInt(i.value);
+    eco+=v*q.e; soc+=v*q.s; index++;
+    bar.style.width=(index/questions.length*100)+'%';
+    index<questions.length?render():document.getElementById('finishBtn').style.display='block';
+  });
+}
+render();
+document.getElementById('finishBtn').onclick=()=>{
+  eco=Math.max(-10,Math.min(10,eco)); soc=Math.max(-10,Math.min(10,soc));
+  const x=50+eco*5, y=50-soc*5;
+  const ideology = soc<0 && eco<0 ? 'Libertär-Links' : soc<0 && eco>0 ? 'Libertär-Rechts' : soc>0 && eco<0 ? 'Autoritär-Links' : 'Autoritär-Rechts';
+  document.getElementById('result').style.display='block';
+  document.getElementById('result').innerHTML=`
+    <h2>Dein Ergebnis</h2>
+    <p><strong>Ökonomische Achse:</strong> ${eco} (Links ↔ Rechts)</p>
+    <p><strong>Gesellschaftliche Achse:</strong> ${soc} (Libertär ↔ Autoritär)</p>
+    <p class='small'><strong>Einordnung:</strong> ${ideology}</p>
+    <div class='compass'>
+      <div class='axis-label left'>Links</div><div class='axis-label right'>Rechts</div>
+      <div class='axis-label top'>Autoritär</div><div class='axis-label bottom'>Libertär</div>
+      <div class='point' style='left:${x}%;top:${y}%'></div>
+    </div>
+    <p class='small'>Links/Rechts beschreibt wirtschaftliche Vorstellungen (Umverteilung vs. Markt). Libertär/Autoritär beschreibt gesellschaftliche Freiheit vs. staatliche Kontrolle.</p>`;
+};
+</script>
+</body>
+</html>
